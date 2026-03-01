@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Omni-SRE | Voice-Native Self-Healing LLMOps Platform</title>
+    <meta name="description"
+        content="Autonomous Level-1/Level-2 SRE agent with voice-native infrastructure management, powered by Mistral Large 3">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <link rel="stylesheet" href="styles.css?v=3">
+</head>
+
+<body>
+    <!-- Animated Particle Canvas -->
+    <canvas id="particle-canvas" aria-hidden="true"></canvas>
+
+    <!-- ===== Top Navigation Bar ===== -->
+    <header class="topbar" id="topbar">
+        <div class="topbar-left">
+            <div class="logo-group">
+                <div class="logo-icon" id="logo-spinner">
+                    <svg viewBox="0 0 40 40" fill="none">
+                        <circle cx="20" cy="20" r="18" stroke="url(#lg)" stroke-width="2" opacity="0.3" />
+                        <circle cx="20" cy="20" r="7" fill="url(#lg)" />
+                        <circle cx="20" cy="20" r="13" stroke="url(#lg)" stroke-width="1.5" stroke-dasharray="4 3">
+                            <animateTransform attributeName="transform" type="rotate" values="0 20 20;360 20 20"
+                                dur="15s" repeatCount="indefinite" />
+                        </circle>
+                        <circle cx="20" cy="20" r="17" stroke="url(#lg)" stroke-width="0.5" stroke-dasharray="2 4">
+                            <animateTransform attributeName="transform" type="rotate" values="360 20 20;0 20 20"
+                                dur="25s" repeatCount="indefinite" />
+                        </circle>
+                        <defs>
+                            <linearGradient id="lg" x1="0" y1="0" x2="40" y2="40">
+                                <stop offset="0%" stop-color="#00f0ff" />
+                                <stop offset="100%" stop-color="#7c3aed" />
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+                <h1 class="logo-text">OMNI<span class="logo-accent">-SRE</span></h1>
+            </div>
+            <div class="status-badge" id="connection-status">
+                <span class="status-dot"></span>
+                <span class="status-label">Connecting...</span>
+            </div>
+        </div>
+        <div class="topbar-center">
+            <div class="pipeline-steps" id="pipeline-steps">
+                <div class="pipe-step" data-step="ingest"><span class="pipe-dot"></span>Ingest</div>
+                <div class="pipe-connector"></div>
+                <div class="pipe-step" data-step="memory"><span class="pipe-dot"></span>Memory</div>
+                <div class="pipe-connector"></div>
+                <div class="pipe-step" data-step="diagnose"><span class="pipe-dot"></span>Diagnose</div>
+                <div class="pipe-connector"></div>
+                <div class="pipe-step" data-step="remediate"><span class="pipe-dot"></span>Remediate</div>
+            </div>
+        </div>
+        <div class="topbar-right">
+            <div class="metric-pill" id="pill-mttr">
+                <span class="metric-label">MTTR</span>
+                <span class="metric-value" id="mttr-value">—</span>
+            </div>
+            <div class="metric-pill" id="pill-tokens">
+                <span class="metric-label">TOKENS SAVED</span>
+                <span class="metric-value" id="tokens-saved">0%</span>
+            </div>
+            <div class="metric-pill severity-pill" id="active-severity">
+                <span class="metric-label">SEVERITY</span>
+                <span class="metric-value">—</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===== Main Dashboard Grid ===== -->
+    <main class="dashboard" id="dashboard">
+
+        <!-- LEFT: Voice Command Panel -->
+        <section class="panel voice-panel" id="voice-panel">
+            <div class="panel-header">
+                <h2><span class="hi">🎙️</span> Voice Command</h2>
+                <span class="panel-badge badge-cyan">Web Speech API</span>
+            </div>
+            <div class="voice-visualizer">
+                <canvas id="voice-canvas" width="400" height="70"></canvas>
+                <div class="voice-status" id="voice-status">Press to speak</div>
+            </div>
+            <button class="voice-btn" id="voice-btn" aria-label="Toggle voice recognition">
+                <div class="voice-btn-ring"></div>
+                <svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26">
+                    <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z" />
+                    <path
+                        d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z" />
+                </svg>
+            </button>
+            <div class="text-input-group">
+                <input type="text" id="text-input" placeholder='Try: "Omni, analyze the payment gateway crash"'
+                    autocomplete="off" />
+                <button class="send-btn" id="send-btn" aria-label="Send command">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                        <path d="M22 2L11 13" />
+                        <path d="M22 2l-7 20-4-9-9-4 20-7z" />
+                    </svg>
+                </button>
+            </div>
+            <div class="transcript-area" id="transcript-area">
+                <div class="transcript-placeholder">Voice transcript will appear here...</div>
+            </div>
+        </section>
+
+        <!-- CENTER: Cognitive Diagnosis -->
+        <section class="panel diagnosis-panel" id="diagnosis-panel">
+            <div class="panel-header">
+                <h2><span class="hi">🧠</span> Cognitive Diagnosis</h2>
+                <span class="panel-badge badge-purple">Mistral Large 3</span>
+            </div>
+
+            <!-- Service Topology Graph -->
+            <div class="service-graph-wrap" id="service-graph-wrap">
+                <div class="graph-header">
+                    <span class="graph-title">🔗 Service Topology</span>
+                    <span class="graph-legend">
+                        <span class="gl healthy">● Healthy</span>
+                        <span class="gl affected">● Affected</span>
+                        <span class="gl critical">● Critical</span>
+                    </span>
+                </div>
+                <svg id="service-graph"></svg>
+            </div>
+
+            <!-- Stream -->
+            <div class="diagnosis-stream" id="diagnosis-stream">
+                <div class="empty-state" id="empty-state">
+                    <div class="empty-icon">⚡</div>
+                    <p>Trigger a demo scenario or speak a voice command to begin analysis.</p>
+                    <div class="demo-buttons">
+                        <button class="demo-btn" data-scenario="demo-oom-001">
+                            <span class="demo-icon">💀</span><span>OOM Kill — Payment</span>
+                        </button>
+                        <button class="demo-btn" data-scenario="demo-latency-002">
+                            <span class="demo-icon">🐌</span><span>Latency Spike — Auth</span>
+                        </button>
+                        <button class="demo-btn" data-scenario="demo-crash-003">
+                            <span class="demo-icon">💥</span><span>Cascade Failure — Redis</span>
+                        </button>
+                        <button class="demo-btn" data-scenario="demo-oom-repeat-004">
+                            <span class="demo-icon">🔁</span><span>OOM Repeat — Billing</span>
+                        </button>
+                        <button class="demo-btn" data-scenario="demo-security-005">
+                            <span class="demo-icon">🔐</span><span>SSL + Security</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- RIGHT: Memory, Gauge, Execution -->
+        <section class="panel memory-panel" id="memory-panel">
+            <div class="panel-header">
+                <h2><span class="hi">🧬</span> Memory & Execution</h2>
+                <span class="panel-badge badge-green">Mem0</span>
+            </div>
+
+            <!-- Confidence Gauge -->
+            <div class="gauge-section">
+                <h3 class="sub-header">📊 Confidence</h3>
+                <div class="gauge-container">
+                    <svg id="confidence-gauge" viewBox="0 0 200 130"></svg>
+                    <div class="gauge-label" id="gauge-label">—</div>
+                    <div class="gauge-sublabel" id="gauge-sublabel">Awaiting analysis</div>
+                </div>
+            </div>
+
+            <!-- Memory -->
+            <div class="collapsible-section" id="memory-section-wrap">
+                <h3 class="sub-header collapsible-toggle" data-target="memory-body">
+                    <span>📂 Incident Memory</span>
+                    <span class="chevron">▾</span>
+                </h3>
+                <div class="collapsible-body expanded" id="memory-body">
+                    <div class="memory-timeline" id="memory-timeline">
+                        <div class="memory-empty">No incidents stored in memory yet.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Execution Log -->
+            <div class="collapsible-section" id="exec-section-wrap">
+                <h3 class="sub-header collapsible-toggle" data-target="exec-body">
+                    <span>⚙️ Execution Log</span>
+                    <span class="chevron">▾</span>
+                </h3>
+                <div class="collapsible-body expanded" id="exec-body">
+                    <div class="execution-log" id="execution-log">
+                        <div class="exec-empty">No commands executed.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Token Savings -->
+            <div class="collapsible-section" id="token-section-wrap">
+                <h3 class="sub-header collapsible-toggle" data-target="token-body">
+                    <span>💰 Token Savings <span class="panel-badge badge-orange">Mem0</span></span>
+                    <span class="chevron collapsed">▸</span>
+                </h3>
+                <div class="collapsible-body" id="token-body">
+                    <div class="token-stat-grid" id="token-stat-grid">
+                        <div class="token-stat-card">
+                            <div class="token-stat-icon">📊</div>
+                            <div class="token-stat-value" id="stat-analyses">0</div>
+                            <div class="token-stat-label">Analyses</div>
+                        </div>
+                        <div class="token-stat-card">
+                            <div class="token-stat-icon">🔤</div>
+                            <div class="token-stat-value" id="stat-tokens-used">0</div>
+                            <div class="token-stat-label">Tokens Used</div>
+                        </div>
+                        <div class="token-stat-card highlight-green">
+                            <div class="token-stat-icon">✅</div>
+                            <div class="token-stat-value" id="stat-tokens-saved">0</div>
+                            <div class="token-stat-label">Tokens Saved</div>
+                        </div>
+                        <div class="token-stat-card highlight-cyan">
+                            <div class="token-stat-icon">💵</div>
+                            <div class="token-stat-value" id="stat-cost-saved">$0.00</div>
+                            <div class="token-stat-label">Cost Saved</div>
+                        </div>
+                    </div>
+                    <div class="savings-bar-wrap">
+                        <div class="savings-bar-label">
+                            <span>Savings</span>
+                            <span class="savings-pct" id="savings-pct">0%</span>
+                        </div>
+                        <div class="savings-bar">
+                            <div class="savings-fill" id="savings-fill" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="cost-comparison" id="cost-comparison">
+                        <div class="cost-col">
+                            <div class="cost-col-label">With Mem0</div>
+                            <div class="cost-col-value" id="cost-with">$0.00</div>
+                        </div>
+                        <div class="cost-vs">vs</div>
+                        <div class="cost-col">
+                            <div class="cost-col-label">Without</div>
+                            <div class="cost-col-value cost-without" id="cost-without">$0.00</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Approval Modal -->
+    <div class="modal-overlay" id="approval-modal" style="display:none;">
+        <div class="modal-card">
+            <div class="modal-icon">⚠️</div>
+            <h3>Human Approval Required</h3>
+            <p class="modal-reason" id="approval-reason"></p>
+            <code class="modal-command" id="approval-command"></code>
+            <div class="modal-actions">
+                <button class="btn-approve" id="approve-btn">✅ Approve</button>
+                <button class="btn-reject" id="reject-btn">❌ Reject</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Status Bar -->
+    <footer class="statusbar">
+        <div class="statusbar-left">
+            <span class="si">🔗 WebSocket: <span id="ws-status">disconnected</span></span>
+            <span class="si">🧠 Mistral Large 3 (256k ctx)</span>
+            <span class="si">💾 Mem0 v1.1</span>
+        </div>
+        <div class="statusbar-right">
+            <span class="si">Built for Mistral AI Hackathon 2026</span>
+        </div>
+    </footer>
+
+    <script src="app.js?v=3"></script>
+</body>
+
+</html>
